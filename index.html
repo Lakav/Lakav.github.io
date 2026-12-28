@@ -208,6 +208,8 @@ h3{font-size:var(--t-h3);line-height:1.06}
 .product:last-child{padding-bottom:0}
 .product .text{display:grid;grid-template-columns:1fr 1fr;gap:0 64px;margin-bottom:40px}
 .product h3{font-size:clamp(2.2rem,4.6vw,3.6rem);line-height:1}
+.marque{display:flex;align-items:center;gap:.32em}
+.marque svg{height:.86em;width:auto;flex:none}
 .product .sub{font-size:var(--t-l);margin-top:14px;max-width:34ch}
 .product .link{display:inline-block;margin-top:20px;color:#9DB9FF;font-weight:500;padding:8px 0;text-underline-offset:5px}
 .product .desc{color:var(--soft);max-width:54ch}
@@ -474,7 +476,7 @@ Identifiant radio extrait
       <article class="product">
         <div class="text">
           <div>
-            <h3>Backpeek</h3>
+            <h3 class="marque"><svg viewBox="12 4 40 56" aria-hidden="true"><path fill="#EDEDF0" d="M12 4h16v56H12Z"/><path fill="#5EE48A" d="M32 20a20 20 0 0 1 0 40Z"/></svg>Backpeek</h3>
             <p class="sub">Une plateforme d'analyse de données de match qui s'exécute entièrement dans le navigateur.</p>
             <a class="link" href="/RoundLab/">Consulter l'application</a>
           </div>
