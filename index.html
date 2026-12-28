@@ -233,6 +233,22 @@ h3{font-size:var(--t-h3);line-height:1.06}
 .contact :focus-visible{outline-color:#fff}
 .contact h2{font-size:clamp(2.2rem,4.4vw,3.6rem)}
 .contact p{font-size:var(--t-l);max-width:54ch;margin-top:18px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px;max-width:760px;margin-top:44px}
+.form[hidden]{display:none}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-weight:500;margin-bottom:8px}
+.form input,.form textarea{display:block;width:100%;font:inherit;color:var(--ink);background:#fff;border:0;border-radius:12px;padding:13px 16px}
+.form textarea{min-height:170px;resize:vertical}
+.form [aria-invalid]{box-shadow:0 0 0 3px var(--amber)}
+.form .hint{display:block;margin-top:6px;font-size:var(--t-s);font-weight:500}
+.form .hint:empty{display:none}
+.form .trap{position:absolute;left:-9999px}
+.contact .form p{font-size:var(--t-s);margin:0;max-width:64ch}
+.contact .form .result{font-size:var(--t-m);font-weight:500}
+.form .result:empty{display:none}
+.form button{justify-self:start;font:600 var(--t-m) var(--font);color:var(--blue-dark);background:#fff;border:0;border-radius:999px;padding:13px 30px;cursor:pointer}
+.form button:hover{background:var(--day)}
+.form button:disabled{opacity:.7;cursor:progress}
 .mail{display:block;width:fit-content;margin-top:56px;font-weight:600;font-size:clamp(1.55rem,7.4vw,6rem);letter-spacing:-.045em;line-height:1.1;text-decoration-thickness:.05em;text-underline-offset:.12em}
 .others{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:36px;font-size:var(--t-l);font-weight:500}
 .others a{text-underline-offset:5px;padding:8px 0}
@@ -280,7 +296,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 2
   .big svg{margin-top:28px}
   .dash{gap:10px;padding:12px}
   .toasts{padding:0 12px 12px}
-  .path>div{grid-template-columns:minmax(0,1fr)}
+  .path>div,.form{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -547,6 +563,31 @@ Identifiant radio extrait
     <div class="wrap">
       <h2>Parlons de votre projet.</h2>
       <p>Décrivez-moi votre besoin en quelques lignes. Je vous réponds avec une première analyse de faisabilité, une estimation de délai et une proposition de démarche.</p>
+      <!-- data-api : adresse du backend, par exemple https://…/api/contact/. Tant que c'est vide, le formulaire reste caché. -->
+      <form class="form" id="contact-form" data-api="" novalidate hidden>
+        <div>
+          <label for="f-name">Nom</label>
+          <input id="f-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="e-name">
+          <span class="hint" id="e-name"></span>
+        </div>
+        <div>
+          <label for="f-email">E-mail</label>
+          <input id="f-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="e-email">
+          <span class="hint" id="e-email"></span>
+        </div>
+        <div class="full">
+          <label for="f-body">Votre projet</label>
+          <textarea id="f-body" name="body" maxlength="5000" required aria-describedby="e-body"></textarea>
+          <span class="hint" id="e-body"></span>
+        </div>
+        <div class="trap" aria-hidden="true">
+          <label for="f-website">Ne pas remplir</label>
+          <input id="f-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <p class="full">Ces informations servent seulement à vous répondre. Elles sont supprimées au plus tard 3 ans après notre dernier échange, ou avant sur simple demande par e-mail.</p>
+        <button>Envoyer</button>
+        <p class="full result" role="status"></p>
+      </form>
       <a class="mail" href="mailto:cavanierju@gmail.com">cavanierju@gmail.com</a>
       <div class="others">
         <a href="tel:+33652716099">06 52 71 60 99</a>
@@ -638,6 +679,60 @@ Identifiant radio extrait
     if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); }
   }), { rootMargin: "0px 0px -8% 0px" });
   $$("[data-rv]").forEach(el => seen.observe(el));
+}
+
+/* Formulaire de contact : affiché seulement si l'adresse du backend est renseignée */
+{
+  const form = document.getElementById("contact-form");
+  const button = form.querySelector("button"), result = form.querySelector(".result");
+  const fields = ["name", "email", "body"].map(k => form.elements[k]);
+  const opened = performance.now();
+  form.hidden = !form.dataset.api;
+
+  const setError = (field, text) => {
+    document.getElementById(`e-${field.name}`).textContent = text;
+    if (text) field.setAttribute("aria-invalid", "true"); else field.removeAttribute("aria-invalid");
+  };
+  const check = field => !field.value.trim() ? "À remplir."
+    : field.validity.typeMismatch ? "Cette adresse semble incomplète." : "";
+  const showErrors = errors => {
+    fields.forEach(f => setError(f, errors[f.name] || ""));
+    const first = fields.find(f => errors[f.name]);
+    if (first) first.focus();
+    return !!first;
+  };
+  fields.forEach(f => f.addEventListener("input", () => setError(f, "")));
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    result.textContent = "";
+    if (showErrors(Object.fromEntries(fields.map(f => [f.name, check(f)])))) return;
+    button.disabled = true;
+    button.textContent = "Envoi…";
+    try {
+      const response = await fetch(form.dataset.api, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), elapsed: (performance.now() - opened) / 1000 }),
+        signal: AbortSignal.timeout(30000)
+      });
+      const answer = await response.json();
+      if (response.ok) {
+        form.reset();
+        result.textContent = "Message envoyé, merci. Je vous réponds par e-mail.";
+      } else if (!answer.fields || !showErrors(Object.fromEntries(Object.entries(answer.fields).map(([k, v]) => [k, v[0]])))) {
+        result.textContent = answer.error;
+      }
+    } catch {
+      /* Le texte saisi reste en place et repart dans un e-mail prérempli */
+      const link = document.createElement("a");
+      link.href = `mailto:cavanierju@gmail.com?subject=${encodeURIComponent("Votre projet")}&body=${encodeURIComponent(form.elements.body.value)}`;
+      link.textContent = "Envoyez-le plutôt par e-mail";
+      result.replaceChildren("L'envoi n'a pas abouti. ", link, ", votre texte est déjà repris.");
+    }
+    button.disabled = false;
+    button.textContent = "Envoyer";
+  });
 }
 
 /* Démo Modbus RTU : encodage, contrôle CRC-16, puis décodage de la trame affichée */
